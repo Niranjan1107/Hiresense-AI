@@ -1,0 +1,40 @@
+{
+  "name": "frontend",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "preview": "vite preview"
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.17",
+    "@types/react-dom": "^19.2.3",
+    "@vitejs/plugin-react": "^6.0.4",
+    "typescript": "~6.0.2",
+    "vite": "^8.1.5"
+  },
+  "dependencies": {
+    "@hookform/resolvers": "^5.5.3",
+    "@monaco-editor/react": "^4.7.0",
+    "@tailwindcss/vite": "^4.3.3",
+    "axios": "^1.18.1",
+    "date-fns": "^4.4.0",
+    "framer-motion": "^12.42.2",
+    "html2canvas": "^1.4.1",
+    "i18next": "^26.3.6",
+    "jspdf": "^4.2.1",
+    "lucide-react": "^1.27.0",
+    "react-dropzone": "^19.1.1",
+    "react-hook-form": "^7.83.0",
+    "react-hot-toast": "^2.6.0",
+    "react-i18next": "^17.0.11",
+    "react-router-dom": "^7.18.1",
+    "react-webcam": "^7.2.0",
+    "recharts": "^3.10.1",
+    "tailwindcss": "^4.3.3",
+    "zod": "^4.4.3",
+    "zustand": "^5.0.14"
+  }
+}
