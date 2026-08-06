@@ -4,7 +4,7 @@
   <img src="https://img.shields.io/badge/Java-Spring%20Boot-orange?style=for-the-badge&logo=springboot">
   <img src="https://img.shields.io/badge/React-Frontend-blue?style=for-the-badge&logo=react">
   <img src="https://img.shields.io/badge/PostgreSQL-Database-blue?style=for-the-badge&logo=postgresql">
-  <img src="https://img.shields.io/badge/License-MIT-green?style=for-the-badge">
+
 </p>
 
 <p align="center">
