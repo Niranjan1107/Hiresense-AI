@@ -1,11 +1,12 @@
+import { useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
 import { useAuthStore, useAppStore } from './stores';
+import { authService } from './services/api';
+import { subscribeFirebaseAuthState } from './lib/firebase';
+import { ErrorBoundary } from './components/ErrorBoundary';
 
-// Layout
 import { DashboardLayout } from './components/layout/DashboardLayout';
-
-// Pages
 import { LandingPage } from './pages/LandingPage';
 import { LoginPage } from './pages/LoginPage';
 import { RegisterPage } from './pages/RegisterPage';
@@ -18,39 +19,118 @@ import { RoadmapPage } from './pages/RoadmapPage';
 import { AnalyticsPage } from './pages/AnalyticsPage';
 import { ChatPage } from './pages/ChatPage';
 import { CommunicationPage } from './pages/CommunicationPage';
+import { SettingsPage } from './pages/SettingsPage';
+import { NotificationsPage } from './pages/NotificationsPage';
 
-// Auth Guard Component
 function RequireAuth({ children }: { children: React.ReactNode }) {
-  const { isAuthenticated } = useAuthStore();
-  return isAuthenticated ? children : <Navigate to="/login" replace />;
+  const { isAuthenticated, authChecked } = useAuthStore();
+  if (!authChecked) {
+    return (
+      <div className="min-h-screen mesh-bg flex items-center justify-center">
+        <div className="w-7 h-7 border-2 border-indigo-500/30 border-t-indigo-500 rounded-full animate-spin" />
+      </div>
+    );
+  }
+  return isAuthenticated ? <>{children}</> : <Navigate to="/login" replace />;
 }
 
 export default function App() {
   const { theme } = useAppStore();
+  const { setUser, setAuthChecked } = useAuthStore();
+
+  useEffect(() => {
+    const root = document.documentElement;
+    if (theme === 'dark') {
+      root.classList.add('dark');
+    } else {
+      root.classList.remove('dark');
+    }
+  }, [theme]);
+
+  useEffect(() => {
+    let active = true;
+
+    const hydrateSession = async () => {
+      let sessionRestored = false;
+      try {
+        const res = await authService.getProfile();
+        const data = res.data?.data;
+        if (active && data?.user) {
+          setUser(data.user, data.access_token || null);
+          sessionRestored = true;
+        }
+      } catch {
+        // No active backend session yet
+      }
+
+      const unsubscribe = subscribeFirebaseAuthState(async (firebaseUser) => {
+        if (!active) return;
+        if (!sessionRestored && firebaseUser && firebaseUser.emailVerified) {
+          try {
+            const idToken = await firebaseUser.getIdToken();
+            const res = await authService.googleLogin(idToken);
+            const data = res.data?.data;
+            if (active && data?.user) {
+              setUser(data.user, data.access_token || null);
+              sessionRestored = true;
+            }
+          } catch {
+            // Fall through to mark auth checked
+          }
+        }
+        if (active) {
+          setAuthChecked(true);
+        }
+      });
+
+      return unsubscribe;
+    };
+
+    let cleanup: (() => void) | undefined;
+    void hydrateSession().then((unsub) => {
+      cleanup = unsub;
+    });
+
+    return () => {
+      active = false;
+      if (cleanup) cleanup();
+    };
+  }, [setUser, setAuthChecked]);
 
   return (
-    <div className={`min-h-screen ${theme}`}>
-      <BrowserRouter>
+    <ErrorBoundary>
+      <div className="min-h-screen">
+        <BrowserRouter>
         <Routes>
-          {/* Public Routes */}
           <Route path="/" element={<LandingPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
-          <Route path="/forgot-password" element={
-            <div className="min-h-screen mesh-bg flex items-center justify-center px-4">
-              <div className="text-center max-w-md">
-                <div className="w-16 h-16 rounded-2xl mx-auto mb-6 flex items-center justify-center" style={{ background: 'linear-gradient(135deg, #6366f1, #a855f7)' }}>
-                  <span className="text-2xl">🔒</span>
+          <Route
+            path="/forgot-password"
+            element={
+              <div className="min-h-screen mesh-bg flex items-center justify-center px-4">
+                <div className="saas-card p-8 text-center max-w-md">
+                  <h2 className="text-xl font-bold mb-2" style={{ color: 'var(--hs-text)' }}>
+                    Password Reset
+                  </h2>
+                  <p className="text-sm mb-6" style={{ color: 'var(--hs-text-muted)' }}>
+                    Contact your workspace administrator or sign in using the demo candidate account.
+                  </p>
+                  <a href="/login" className="btn-primary inline-flex items-center gap-2">
+                    Back to Sign In
+                  </a>
                 </div>
-                <h2 className="text-2xl font-bold text-white mb-3">Password Reset</h2>
-                <p className="text-white/50 text-sm mb-6">This feature is coming soon. Please contact support if you need to reset your password.</p>
-                <a href="/login" className="btn-primary inline-flex items-center gap-2 px-6 py-3">Back to Sign In</a>
               </div>
-            </div>
-          } />
+            }
+          />
 
-          {/* Protected Dashboard Routes */}
-          <Route element={<RequireAuth><DashboardLayout /></RequireAuth>}>
+          <Route
+            element={
+              <RequireAuth>
+                <DashboardLayout />
+              </RequireAuth>
+            }
+          >
             <Route path="/dashboard" element={<DashboardPage />} />
             <Route path="/resume" element={<ResumePage />} />
             <Route path="/job-analyzer" element={<JobAnalyzerPage />} />
@@ -59,15 +139,34 @@ export default function App() {
             <Route path="/roadmap" element={<RoadmapPage />} />
             <Route path="/analytics" element={<AnalyticsPage />} />
             <Route path="/communication" element={<CommunicationPage />} />
-            <Route path="/resources-hub" element={<div className="flex flex-col items-center justify-center py-20 text-center"><div className="w-14 h-14 rounded-2xl mx-auto mb-4 flex items-center justify-center" style={{ background: 'rgba(99,102,241,0.15)' }}><span className="text-2xl">📚</span></div><h2 className="text-xl font-bold text-white mb-2">Resources Hub</h2><p className="text-white/50 text-sm max-w-sm">Curated learning resources, articles, and tutorials are coming soon.</p></div>} />
+            <Route
+              path="/resources-hub"
+              element={
+                <div className="max-w-4xl mx-auto grid md:grid-cols-2 gap-4">
+                  {[
+                    { title: 'ATS Resume Formatting Checklist', desc: 'Use single-column layouts, standard headings, and quantified impact bullets.', tag: 'Resume' },
+                    { title: 'STAR Behavioral Framework', desc: 'Structure Situation, Task, Action, and measurable Result under 90 seconds.', tag: 'Interview' },
+                    { title: 'System Design Trade-Off Guide', desc: 'SQL vs NoSQL, Redis caching, rate limiting, and horizontal sharding basics.', tag: 'Architecture' },
+                    { title: 'NeetCode & Sliding Window Patterns', desc: 'Focus on hash maps, two pointers, BFS/DFS, and dynamic programming fundamentals.', tag: 'Coding' },
+                  ].map((item) => (
+                    <div key={item.title} className="saas-card p-5">
+                      <span className="badge bg-indigo-500/10 text-indigo-500 mb-2">{item.tag}</span>
+                      <h3 className="text-sm font-bold mb-1" style={{ color: 'var(--hs-text)' }}>
+                        {item.title}
+                      </h3>
+                      <p className="text-xs leading-relaxed" style={{ color: 'var(--hs-text-muted)' }}>
+                        {item.desc}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              }
+            />
             <Route path="/chat" element={<ChatPage />} />
-            <Route path="/settings" element={<div className="flex flex-col items-center justify-center py-20 text-center"><div className="w-14 h-14 rounded-2xl mx-auto mb-4 flex items-center justify-center" style={{ background: 'rgba(99,102,241,0.15)' }}><span className="text-2xl">⚙️</span></div><h2 className="text-xl font-bold text-white mb-2">Settings</h2><p className="text-white/50 text-sm max-w-sm">Account settings and preferences will be available soon.</p></div>} />
-            <Route path="/notifications" element={<div className="flex flex-col items-center justify-center py-20 text-center"><div className="w-14 h-14 rounded-2xl mx-auto mb-4 flex items-center justify-center" style={{ background: 'rgba(99,102,241,0.15)' }}><span className="text-2xl">🔔</span></div><h2 className="text-xl font-bold text-white mb-2">Notifications</h2><p className="text-white/50 text-sm max-w-sm">Your notification center is coming soon.</p></div>} />
-            <Route path="/admin" element={<div className="flex flex-col items-center justify-center py-20 text-center"><div className="w-14 h-14 rounded-2xl mx-auto mb-4 flex items-center justify-center" style={{ background: 'rgba(99,102,241,0.15)' }}><span className="text-2xl">🛡️</span></div><h2 className="text-xl font-bold text-white mb-2">Admin Dashboard</h2><p className="text-white/50 text-sm max-w-sm">Administrative tools and user management are coming soon.</p></div>} />
-            <Route path="/recruiter" element={<div className="flex flex-col items-center justify-center py-20 text-center"><div className="w-14 h-14 rounded-2xl mx-auto mb-4 flex items-center justify-center" style={{ background: 'rgba(99,102,241,0.15)' }}><span className="text-2xl">👔</span></div><h2 className="text-xl font-bold text-white mb-2">Recruiter Dashboard</h2><p className="text-white/50 text-sm max-w-sm">Recruiter tools and candidate management are coming soon.</p></div>} />
+            <Route path="/settings" element={<SettingsPage />} />
+            <Route path="/notifications" element={<NotificationsPage />} />
           </Route>
 
-          {/* Fallback */}
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </BrowserRouter>
@@ -75,15 +174,13 @@ export default function App() {
         position="top-right"
         toastOptions={{
           style: {
-            background: 'rgba(15,15,26,0.95)',
-            color: '#fff',
-            border: '1px solid rgba(255,255,255,0.1)',
-            backdropFilter: 'blur(10px)',
+            background: 'var(--hs-surface)',
+            color: 'var(--hs-text)',
+            border: '1px solid var(--hs-border-strong)',
           },
-          success: { iconTheme: { primary: '#10b981', secondary: '#fff' } },
-          error: { iconTheme: { primary: '#ef4444', secondary: '#fff' } },
         }}
       />
-    </div>
+      </div>
+    </ErrorBoundary>
   );
 }

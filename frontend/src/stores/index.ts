@@ -7,9 +7,11 @@ interface AuthState {
   accessToken: string | null;
   isAuthenticated: boolean;
   isLoading: boolean;
-  setUser: (user: User, token: string) => void;
+  authChecked: boolean;
+  setUser: (user: User, token?: string | null) => void;
   logout: () => void;
   setLoading: (loading: boolean) => void;
+  setAuthChecked: (checked: boolean) => void;
   updateUser: (partial: Partial<User>) => void;
 }
 
@@ -30,44 +32,38 @@ interface NotificationState {
   clearUnread: () => void;
 }
 
-export const useAuthStore = create<AuthState>()(
-  persist(
-    (set, get) => ({
+export const useAuthStore = create<AuthState>()((set, get) => ({
+  user: null,
+  accessToken: null,
+  isAuthenticated: false,
+  isLoading: false,
+  authChecked: false,
+
+  setUser: (user, token = null) =>
+    set({
+      user,
+      accessToken: token ?? get().accessToken,
+      isAuthenticated: true,
+      isLoading: false,
+      authChecked: true,
+    }),
+
+  logout: () =>
+    set({
       user: null,
       accessToken: null,
       isAuthenticated: false,
-      isLoading: false,
-
-      setUser: (user, token) => set({
-        user,
-        accessToken: token,
-        isAuthenticated: true,
-        isLoading: false,
-      }),
-
-      logout: () => set({
-        user: null,
-        accessToken: null,
-        isAuthenticated: false,
-      }),
-
-      setLoading: (loading) => set({ isLoading: loading }),
-
-      updateUser: (partial) => {
-        const current = get().user;
-        if (current) set({ user: { ...current, ...partial } });
-      },
+      authChecked: true,
     }),
-    {
-      name: 'hiresense-auth',
-      partialize: (state) => ({
-        user: state.user,
-        accessToken: state.accessToken,
-        isAuthenticated: state.isAuthenticated,
-      }),
-    }
-  )
-);
+
+  setLoading: (loading) => set({ isLoading: loading }),
+  setAuthChecked: (checked) => set({ authChecked: checked }),
+
+  updateUser: (partial) => {
+    const current = get().user;
+    if (current) set({ user: { ...current, ...partial } });
+  },
+}));
 
 export const useAppStore = create<AppState>()(
   persist(
@@ -86,7 +82,7 @@ export const useAppStore = create<AppState>()(
 );
 
 export const useNotificationStore = create<NotificationState>()((set) => ({
-  unreadCount: 3,
+  unreadCount: 0,
   setUnreadCount: (count) => set({ unreadCount: count }),
   incrementUnread: () => set((s) => ({ unreadCount: s.unreadCount + 1 })),
   clearUnread: () => set({ unreadCount: 0 }),

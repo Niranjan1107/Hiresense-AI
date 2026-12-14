@@ -1,192 +1,215 @@
-import { useState, useRef, useEffect } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { Mic, MicOff, Volume2, MessageSquare, BookOpen, CheckCircle, Zap, AlertTriangle, ArrowRight } from 'lucide-react';
+import { useState, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { Mic, MicOff, Volume2, MessageSquare, BookOpen, CheckCircle, AlertTriangle, ArrowRight } from 'lucide-react';
+import toast from 'react-hot-toast';
+
+const PROMPTS = [
+  'Tell me about a time you had to learn a new technology quickly to ship a project.',
+  'Describe a production bottleneck you diagnosed and how you measured the fix.',
+  'Walk through a disagreement on technical architecture and how you resolved it.',
+];
 
 export function CommunicationPage() {
+  const [promptIdx, setPromptIdx] = useState(0);
   const [isRecording, setIsRecording] = useState(false);
   const [transcript, setTranscript] = useState('');
-  const [aiFeedback, setAiFeedback] = useState<any>(null);
-  const [analyzing, setAnalyzing] = useState(false);
-  const [lessonActive, setLessonActive] = useState(true);
+  const [feedback, setFeedback] = useState<{
+    clarity: number;
+    wordCount: number;
+    fillerCount: number;
+    tips: string[];
+  } | null>(null);
+  const recognitionRef = useRef<any>(null);
+  const navigate = useNavigate();
 
-  // Simulated AI Speech Coach Lessons
   const lessons = [
-    { title: 'Eliminating Filler Words', tip: 'Avoid "um", "like", and "you know". Pause silently instead to convey confidence.' },
-    { title: 'Active Voice', tip: 'Say "I implemented the feature" instead of "The feature was implemented by me".' },
-    { title: 'Structuring Answers', tip: 'Use the STAR method: Situation, Task, Action, Result.' },
+    {
+      title: 'Eliminate Filler Words',
+      tip: 'Pause silently for 1 second instead of saying "um", "uh", or "like" to project authority.',
+    },
+    {
+      title: 'Use Active Engineering Verbs',
+      tip: 'Lead with "I architected" or "I reduced latency by 35%" rather than passive team phrasing.',
+    },
+    {
+      title: '90-Second STAR Pacing',
+      tip: 'Spend 20% on Situation/Task, 50% on Action, and 30% on measurable Result.',
+    },
   ];
+
+  const analyzeTranscript = (text: string) => {
+    const clean = text.trim();
+    if (!clean) {
+      toast.error('Please speak or type a response first.');
+      return;
+    }
+    const words = clean.split(/\s+/).filter(Boolean);
+    const fillers = (clean.toLowerCase().match(/\b(um|uh|like|you know|basically|actually)\b/g) || []).length;
+    const hasMetrics = /\d+%|\d+\s*(ms|seconds|users|x)/i.test(clean);
+    const clarity = Math.max(45, Math.min(98, 86 - fillers * 6 + (hasMetrics ? 8 : 0) + (words.length >= 25 ? 4 : -10)));
+
+    const tips: string[] = [];
+    if (fillers > 0) tips.push(`Detected ${fillers} filler phrase(s) — pause briefly between sentences.`);
+    if (!hasMetrics) tips.push('Add at least one quantified metric (%, latency, or scale) to strengthen your Result.');
+    if (words.length < 25) tips.push('Expand your Action step with specific tools and technical decisions.');
+    if (tips.length === 0) tips.push('Clear, concise structure with strong ownership and minimal filler words.');
+
+    setFeedback({ clarity, wordCount: words.length, fillerCount: fillers, tips });
+  };
 
   const handleMicClick = () => {
     if (isRecording) {
+      recognitionRef.current?.stop?.();
       setIsRecording(false);
-      setAnalyzing(true);
-      // Simulate AI analysis
-      setTimeout(() => {
-        setAnalyzing(false);
-        setAiFeedback({
-          grammar: 'Good, but watch your verb tenses.',
-          clarity: 85,
-          pace: 'Perfect (140 wpm)',
-          fillers: 2,
-          suggestions: [
-            { text: 'Try replacing "I think" with "I am confident that"', type: 'improvement' },
-            { text: 'You used the filler word "um" 2 times', type: 'warning' }
-          ]
-        });
-      }, 1500);
-    } else {
+      analyzeTranscript(transcript);
+      return;
+    }
+
+    setFeedback(null);
+    if ('SpeechRecognition' in window || 'webkitSpeechRecognition' in window) {
+      const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+      const recognition = new SR();
+      recognition.continuous = true;
+      recognition.interimResults = true;
+      recognition.onresult = (e: any) => {
+        const text = Array.from(e.results)
+          .map((r: any) => r[0].transcript)
+          .join(' ');
+        setTranscript(text);
+      };
+      recognition.start();
+      recognitionRef.current = recognition;
       setIsRecording(true);
-      setTranscript('');
-      setAiFeedback(null);
-      // Simulate real-time speech transcription
-      if ('SpeechRecognition' in window || 'webkitSpeechRecognition' in window) {
-        const SpeechRec = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-        const recognition = new SpeechRec();
-        recognition.continuous = true;
-        recognition.interimResults = true;
-        recognition.onresult = (e: any) => {
-          const text = Array.from(e.results)
-            .map((r: any) => r[0].transcript)
-            .join(' ');
-          setTranscript(text);
-        };
-        recognition.start();
-      } else {
-        // Fallback simulation
-        let text = "Well, um, I recently worked on a React project where I, like, built the entire frontend dashboard. ";
-        let current = "";
-        let i = 0;
-        const interval = setInterval(() => {
-          if (i < text.length) {
-            current += text[i];
-            setTranscript(current);
-            i++;
-          } else {
-            clearInterval(interval);
-          }
-        }, 50);
-      }
+    } else {
+      toast.error('Browser speech recognition is unavailable — type or paste your response below to analyze.');
     }
   };
 
   return (
-    <div className="space-y-6 max-w-5xl mx-auto h-full pb-10">
-      <div>
-        <h2 className="text-xl font-bold text-white">AI Communication Coach</h2>
-        <p className="text-sm text-white/50 mt-1">Practice speaking and get real-time feedback on grammar, clarity, and tone</p>
-      </div>
-
+    <div className="space-y-6 max-w-5xl mx-auto">
       <div className="grid md:grid-cols-3 gap-6">
-        {/* Left: Speaking Area */}
-        <div className="md:col-span-2 space-y-6">
-          {/* Prompt Box */}
-          <div className="p-6 rounded-2xl" style={{ background: 'linear-gradient(135deg, rgba(99,102,241,0.1), rgba(168,85,247,0.05))', border: '1px solid rgba(99,102,241,0.2)' }}>
-            <div className="flex gap-3 mb-4">
-              <div className="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0" style={{ background: 'linear-gradient(135deg, #6366f1, #a855f7)' }}>
-                <Volume2 size={16} className="text-white" />
+        <div className="md:col-span-2 space-y-5">
+          <div className="saas-card p-5 space-y-3">
+            <div className="flex items-start gap-3">
+              <div className="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center flex-shrink-0">
+                <Volume2 size={16} />
               </div>
               <div>
-                <p className="text-sm text-indigo-300 font-medium mb-1">AI Coach says:</p>
-                <p className="text-white text-lg">"Tell me about a time you had to learn a new technology quickly to complete a project."</p>
+                <p className="text-xs font-bold text-indigo-500 mb-1">Behavioral Prompt</p>
+                <p className="text-sm font-medium leading-relaxed" style={{ color: 'var(--hs-text)' }}>
+                  "{PROMPTS[promptIdx]}"
+                </p>
               </div>
             </div>
-            <div className="flex gap-2">
-              <button className="text-xs px-3 py-1.5 rounded-lg text-white/60 bg-white/5 hover:bg-white/10 transition-colors">New Practice Prompt</button>
-            </div>
-          </div>
-
-          {/* Recording Box */}
-          <div className="p-6 rounded-2xl text-center relative overflow-hidden"
-            style={{ background: 'rgba(15,15,26,0.8)', border: '1px solid rgba(255,255,255,0.08)' }}>
-            
             <button
-              onClick={handleMicClick}
-              className={`w-20 h-20 rounded-full mx-auto mb-6 flex items-center justify-center transition-all ${isRecording ? 'animate-pulse-glow shadow-[0_0_40px_rgba(239,68,68,0.4)]' : 'shadow-[0_0_30px_rgba(99,102,241,0.2)]'}`}
-              style={{ background: isRecording ? 'linear-gradient(135deg, #ef4444, #dc2626)' : 'linear-gradient(135deg, #6366f1, #a855f7)' }}
+              onClick={() => {
+                setPromptIdx((i) => (i + 1) % PROMPTS.length);
+                setFeedback(null);
+              }}
+              className="btn-secondary text-xs py-1.5 px-3"
             >
-              {isRecording ? <MicOff size={32} className="text-white" /> : <Mic size={32} className="text-white" />}
+              Next Prompt
             </button>
-            
-            <h3 className="text-lg font-bold text-white mb-2">
-              {isRecording ? 'Listening...' : 'Tap the microphone to begin'}
-            </h3>
-            
-            {/* Live Transcript Area */}
-            <div className="mt-6 p-4 rounded-xl min-h-[120px] text-left relative"
-              style={{ background: 'rgba(255,255,255,0.03)', border: '1px inset rgba(255,255,255,0.05)' }}>
-              {!transcript && !isRecording && <p className="text-white/30 text-center mt-8 italic">Your speech will appear here...</p>}
-              <p className="text-white/90 leading-relaxed">{transcript}</p>
-              {isRecording && <span className="inline-block w-2 h-4 bg-indigo-400 ml-1 animate-pulse" />}
-            </div>
-
-            {analyzing && (
-              <div className="absolute inset-0 flex flex-col items-center justify-center z-10" style={{ background: 'rgba(15,15,26,0.9)', backdropFilter: 'blur(4px)' }}>
-                <div className="w-10 h-10 border-4 border-indigo-500/30 border-t-indigo-500 rounded-full animate-spin mb-3" />
-                <p className="text-indigo-400 font-medium">AI is analyzing your communication...</p>
-              </div>
-            )}
           </div>
 
-          {/* Feedback Section */}
-          <AnimatePresence>
-            {aiFeedback && (
-              <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}
-                className="p-6 rounded-2xl" style={{ background: 'rgba(16,185,129,0.05)', border: '1px solid rgba(16,185,129,0.2)' }}>
-                <h3 className="font-bold text-green-400 mb-4 flex items-center gap-2"><CheckCircle size={18} /> Feedback Ready</h3>
-                
-                <div className="grid grid-cols-3 gap-4 mb-6">
-                  <div className="p-3 rounded-xl bg-white/5 border border-white/5 text-center">
-                    <p className="text-xs text-white/50 mb-1">Clarity Score</p>
-                    <p className="text-2xl font-bold text-white">{aiFeedback.clarity}%</p>
-                  </div>
-                  <div className="p-3 rounded-xl bg-white/5 border border-white/5 text-center">
-                    <p className="text-xs text-white/50 mb-1">Speaking Pace</p>
-                    <p className="text-sm font-bold text-white mt-2">{aiFeedback.pace}</p>
-                  </div>
-                  <div className="p-3 rounded-xl bg-white/5 border border-white/5 text-center">
-                    <p className="text-xs text-white/50 mb-1">Filler Words</p>
-                    <p className="text-2xl font-bold text-yellow-400">{aiFeedback.fillers}</p>
-                  </div>
-                </div>
+          <div className="saas-card p-6 space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-bold" style={{ color: 'var(--hs-text)' }}>
+                Spoken or Written Response Practice
+              </h3>
+              <button
+                onClick={handleMicClick}
+                className={`btn-primary text-xs py-2 px-3.5 flex items-center gap-1.5 ${
+                  isRecording ? 'bg-rose-600' : ''
+                }`}
+              >
+                {isRecording ? <MicOff size={14} /> : <Mic size={14} />}
+                {isRecording ? 'Stop & Analyze' : 'Start Microphone'}
+              </button>
+            </div>
 
-                <div className="space-y-3">
-                  <h4 className="text-sm font-semibold text-white/70">Suggestions</h4>
-                  {aiFeedback.suggestions.map((s: any, i: number) => (
-                    <div key={i} className="flex gap-3 items-start p-3 rounded-xl"
-                      style={{ background: s.type === 'warning' ? 'rgba(245,158,11,0.1)' : 'rgba(99,102,241,0.1)' }}>
-                      {s.type === 'warning' ? <AlertTriangle size={16} className="text-yellow-400 mt-0.5" /> : <Zap size={16} className="text-indigo-400 mt-0.5" />}
-                      <p className="text-sm text-white/80">{s.text}</p>
-                    </div>
-                  ))}
+            <textarea
+              value={transcript}
+              onChange={(e) => setTranscript(e.target.value)}
+              rows={5}
+              placeholder="Speak via microphone or type your behavioral response here..."
+              className="input-field resize-none"
+            />
+
+            <div className="flex justify-end">
+              <button onClick={() => analyzeTranscript(transcript)} className="btn-secondary text-xs">
+                Analyze Clarity & Fillers
+              </button>
+            </div>
+          </div>
+
+          {feedback && (
+            <div className="saas-card p-5 space-y-4">
+              <h3 className="text-sm font-bold flex items-center gap-2 text-emerald-500">
+                <CheckCircle size={16} /> Communication Analysis Ready
+              </h3>
+              <div className="grid grid-cols-3 gap-3 text-center tabular-nums">
+                <div className="p-3 rounded-xl" style={{ backgroundColor: 'var(--hs-surface-muted)' }}>
+                  <p className="text-xs" style={{ color: 'var(--hs-text-subtle)' }}>
+                    Clarity Score
+                  </p>
+                  <p className="text-xl font-bold mt-0.5" style={{ color: 'var(--hs-text)' }}>
+                    {feedback.clarity}%
+                  </p>
                 </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
+                <div className="p-3 rounded-xl" style={{ backgroundColor: 'var(--hs-surface-muted)' }}>
+                  <p className="text-xs" style={{ color: 'var(--hs-text-subtle)' }}>
+                    Word Count
+                  </p>
+                  <p className="text-xl font-bold mt-0.5" style={{ color: 'var(--hs-text)' }}>
+                    {feedback.wordCount}
+                  </p>
+                </div>
+                <div className="p-3 rounded-xl" style={{ backgroundColor: 'var(--hs-surface-muted)' }}>
+                  <p className="text-xs" style={{ color: 'var(--hs-text-subtle)' }}>
+                    Filler Words
+                  </p>
+                  <p className="text-xl font-bold mt-0.5 text-amber-500">{feedback.fillerCount}</p>
+                </div>
+              </div>
+              <div className="space-y-2">
+                {feedback.tips.map((t, i) => (
+                  <p key={i} className="text-xs flex items-start gap-2" style={{ color: 'var(--hs-text-muted)' }}>
+                    <AlertTriangle size={13} className="text-indigo-500 flex-shrink-0 mt-0.5" /> {t}
+                  </p>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
 
-        {/* Right: AI Lessons Panel */}
         <div className="space-y-4">
-          <div className="p-5 rounded-2xl" style={{ background: 'rgba(15,15,26,0.8)', border: '1px solid rgba(255,255,255,0.08)' }}>
-            <h3 className="font-semibold text-white mb-4 flex items-center gap-2">
-              <BookOpen size={16} className="text-indigo-400" /> Communication Lessons
+          <div className="saas-card p-5 space-y-3">
+            <h3 className="text-sm font-bold flex items-center gap-2" style={{ color: 'var(--hs-text)' }}>
+              <BookOpen size={15} className="text-indigo-500" /> Speaking Playbook
             </h3>
-            <div className="space-y-3">
-              {lessons.map((lesson, idx) => (
-                <div key={idx} className="p-4 rounded-xl transition-all cursor-pointer hover:bg-white/5"
-                  style={{ border: '1px solid rgba(255,255,255,0.05)' }}>
-                  <p className="text-sm font-bold text-white mb-1">{lesson.title}</p>
-                  <p className="text-xs text-white/60 leading-relaxed">{lesson.tip}</p>
-                </div>
-              ))}
-            </div>
+            {lessons.map((l) => (
+              <div key={l.title} className="p-3 rounded-xl" style={{ backgroundColor: 'var(--hs-surface-muted)' }}>
+                <p className="text-xs font-bold mb-1" style={{ color: 'var(--hs-text)' }}>
+                  {l.title}
+                </p>
+                <p className="text-xs leading-relaxed" style={{ color: 'var(--hs-text-muted)' }}>
+                  {l.tip}
+                </p>
+              </div>
+            ))}
           </div>
 
-          <div className="p-5 rounded-2xl text-center" style={{ background: 'linear-gradient(135deg, rgba(99,102,241,0.15), rgba(168,85,247,0.15))', border: '1px solid rgba(99,102,241,0.3)' }}>
-            <MessageSquare size={24} className="mx-auto text-indigo-400 mb-2" />
-            <p className="text-sm font-semibold text-white mb-1">Want to practice a full conversation?</p>
-            <p className="text-xs text-white/50 mb-4">Jump into the AI Chat for interactive back-and-forth dialogue.</p>
-            <button className="btn-primary text-sm py-2 px-4 w-full flex justify-center items-center gap-2">
-              Go to AI Chat <ArrowRight size={14} />
+          <div className="saas-card p-5 text-center space-y-3">
+            <MessageSquare size={22} className="mx-auto text-indigo-500" />
+            <p className="text-sm font-bold" style={{ color: 'var(--hs-text)' }}>
+              Practice Live Dialogue
+            </p>
+            <p className="text-xs" style={{ color: 'var(--hs-text-muted)' }}>
+              Refine behavioral stories directly with the Gemini AI Mentor.
+            </p>
+            <button onClick={() => navigate('/chat')} className="btn-primary w-full text-xs flex items-center justify-center gap-1.5">
+              Open AI Mentor <ArrowRight size={13} />
             </button>
           </div>
         </div>

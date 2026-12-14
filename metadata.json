@@ -1,0 +1,6 @@
+{
+  "name": "HireSense AI",
+  "description": "AI-powered resume PDF analyzer, ATS compatibility scorer, job description matcher, missing-skills learning path engine, and placement prep dashboard.",
+  "requestFramePermissions": ["camera", "microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

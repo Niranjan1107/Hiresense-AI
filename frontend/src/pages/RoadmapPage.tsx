@@ -1,284 +1,292 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import { CheckCircle, Lock, ChevronRight, Target, BookOpen, ExternalLink } from 'lucide-react';
-import { mockRoadmap } from '../lib/mockData';
-import type { RoadmapWeek } from '../types';
+import { CheckCircle, ChevronRight, BookOpen, ExternalLink, Sparkles, CheckSquare } from 'lucide-react';
+import toast from 'react-hot-toast';
+import { roadmapService } from '../services/api';
+import { sanitizeExternalUrl } from '../lib/sanitizeUrl';
+import type { Roadmap, RoadmapWeek } from '../types';
 
-function WeekCard({ week, index, onToggleTask }: {
+function WeekCard({
+  week,
+  index,
+  onToggleTask,
+  onCompleteWeek,
+}: {
   week: RoadmapWeek;
   index: number;
-  onToggleTask: (taskId: string, weekNum: number) => void;
+  onToggleTask: (taskId: string, currentCompleted: boolean) => void;
+  onCompleteWeek: (weekNum: number) => void;
 }) {
-  const [expanded, setExpanded] = useState(index === 0);
+  const [expanded, setExpanded] = useState(index === 0 || !week.is_completed);
   const completedTasks = week.tasks.filter((t) => t.is_completed).length;
-  const progress = week.tasks.length > 0 ? (completedTasks / week.tasks.length) * 100 : 0;
-  const isLocked = index > 0 && !week.is_completed && index > 1;
+  const progress = week.tasks.length > 0 ? Math.round((completedTasks / week.tasks.length) * 100) : 0;
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: 20 }}
+      initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ delay: index * 0.07 }}
-      className={`rounded-2xl overflow-hidden transition-all ${isLocked ? 'opacity-50' : ''}`}
-      style={{
-        background: week.is_completed ? 'rgba(16,185,129,0.08)' : 'rgba(15,15,26,0.8)',
-        border: `1px solid ${week.is_completed ? 'rgba(16,185,129,0.25)' : 'rgba(255,255,255,0.08)'}`,
-      }}
+      transition={{ delay: index * 0.05 }}
+      className="saas-card overflow-hidden"
     >
-      {/* Header */}
       <button
-        onClick={() => !isLocked && setExpanded(!expanded)}
-        className="w-full flex items-center gap-4 p-5 text-left"
-        disabled={isLocked}
+        type="button"
+        onClick={() => setExpanded(!expanded)}
+        className="w-full flex items-center gap-4 p-5 text-left hover:bg-indigo-500/5 transition-colors"
       >
-        <div className={`w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0 relative`}
+        <div
+          className="w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0 text-white font-bold text-sm"
           style={{
             background: week.is_completed
-              ? 'linear-gradient(135deg, #10b981, #34d399)'
-              : index === 1
-              ? 'linear-gradient(135deg, #6366f1, #a855f7)'
-              : 'rgba(255,255,255,0.06)',
-          }}>
-          {week.is_completed
-            ? <CheckCircle size={20} className="text-white" />
-            : isLocked
-            ? <Lock size={16} className="text-white/40" />
-            : <span className="text-white font-bold text-sm">{week.week_number.toString().padStart(2, '0')}</span>}
+              ? 'linear-gradient(135deg, #10b981, #059669)'
+              : 'linear-gradient(135deg, #4f46e5, #6366f1)',
+          }}
+        >
+          {week.is_completed ? <CheckCircle size={18} /> : `W${week.week_number}`}
         </div>
 
         <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2 mb-1">
-            <p className="text-xs text-white/40 font-medium">WEEK {week.week_number}</p>
-            {week.is_completed && <span className="badge text-green-400 text-xs" style={{ background: 'rgba(16,185,129,0.1)' }}>Completed</span>}
+          <div className="flex items-center gap-2">
+            <span className="text-[11px] font-bold uppercase tracking-wider" style={{ color: 'var(--hs-text-subtle)' }}>
+              Week {week.week_number}
+            </span>
+            {week.is_completed && <span className="badge bg-emerald-500/15 text-emerald-500">Completed</span>}
           </div>
-          <p className="font-bold text-white">{week.topic}</p>
-          <p className="text-xs text-white/50 mt-0.5 truncate">{week.description}</p>
+          <p className="text-sm font-bold mt-0.5" style={{ color: 'var(--hs-text)' }}>
+            {week.topic}
+          </p>
+          <p className="text-xs truncate" style={{ color: 'var(--hs-text-muted)' }}>
+            {week.description}
+          </p>
         </div>
 
-        <div className="flex items-center gap-4 flex-shrink-0">
-          <div className="text-right">
-            <p className="text-sm font-bold text-white">{completedTasks}/{week.tasks.length}</p>
-            <p className="text-xs text-white/40">tasks</p>
+        <div className="flex items-center gap-3 flex-shrink-0">
+          <div className="text-right tabular-nums">
+            <p className="text-xs font-bold" style={{ color: 'var(--hs-text)' }}>
+              {completedTasks}/{week.tasks.length}
+            </p>
+            <p className="text-[11px]" style={{ color: 'var(--hs-text-subtle)' }}>
+              {progress}%
+            </p>
           </div>
-          <div className="w-12">
-            <div className="progress-bar h-1.5 mb-1">
-              <motion.div
-                className="progress-fill h-full"
-                initial={{ width: 0 }}
-                animate={{ width: `${progress}%` }}
-                transition={{ duration: 1, delay: index * 0.1 }}
-                style={{ background: week.is_completed ? '#10b981' : 'linear-gradient(90deg, #6366f1, #a855f7)' }}
-              />
-            </div>
-            <p className="text-xs text-white/40 text-right">{Math.round(progress)}%</p>
-          </div>
-          <motion.div animate={{ rotate: expanded ? 90 : 0 }} transition={{ duration: 0.2 }}>
-            <ChevronRight size={16} className="text-white/40" />
-          </motion.div>
+          <ChevronRight size={16} className={`transition-transform ${expanded ? 'rotate-90' : ''}`} />
         </div>
       </button>
 
-      {/* Expanded Content */}
-      {expanded && !isLocked && (
-        <motion.div
-          initial={{ height: 0, opacity: 0 }}
-          animate={{ height: 'auto', opacity: 1 }}
-          exit={{ height: 0, opacity: 0 }}
-          className="px-5 pb-5"
-        >
-          <div className="border-t border-white/5 pt-4 space-y-4">
-            {/* Tasks */}
-            <div>
-              <h4 className="text-sm font-semibold text-white/60 mb-3 uppercase tracking-wide">Tasks</h4>
-              <div className="space-y-2">
-                {week.tasks.map((task) => (
-                  <motion.label
-                    key={task.id}
-                    whileHover={{ x: 3 }}
-                    className="flex items-center gap-3 p-3 rounded-xl cursor-pointer hover:bg-white/5 transition-colors"
-                  >
-                    <input
-                      type="checkbox"
-                      checked={task.is_completed}
-                      onChange={() => onToggleTask(task.id, week.week_number)}
-                      className="hidden"
-                    />
-                    <div className={`w-5 h-5 rounded-lg flex items-center justify-center flex-shrink-0 transition-all`}
-                      style={{
-                        background: task.is_completed ? 'linear-gradient(135deg, #6366f1, #a855f7)' : 'rgba(255,255,255,0.06)',
-                        border: `1px solid ${task.is_completed ? 'transparent' : 'rgba(255,255,255,0.15)'}`,
-                      }}>
-                      {task.is_completed && <CheckCircle size={12} className="text-white" />}
-                    </div>
-                    <span className={`text-sm ${task.is_completed ? 'text-white/40 line-through' : 'text-white/80'}`}>
-                      {task.title}
-                    </span>
-                  </motion.label>
-                ))}
-              </div>
-            </div>
-
-            {/* Resources */}
-            {week.resources.length > 0 && (
-              <div>
-                <h4 className="text-sm font-semibold text-white/60 mb-3 uppercase tracking-wide">Resources</h4>
-                <div className="space-y-2">
-                  {week.resources.map((r, i) => (
-                    <a key={i} href={r.url} target="_blank" rel="noopener noreferrer"
-                      className="flex items-center gap-3 p-3 rounded-xl hover:bg-indigo-500/10 transition-colors"
-                      style={{ border: '1px solid rgba(99,102,241,0.15)' }}>
-                      <BookOpen size={14} className="text-indigo-400" />
-                      <div className="flex-1">
-                        <p className="text-sm text-white">{r.title}</p>
-                        <p className="text-xs text-white/40">{r.platform} • {r.type}</p>
-                      </div>
-                      <ExternalLink size={12} className="text-white/30" />
-                    </a>
-                  ))}
-                </div>
-              </div>
+      {expanded && (
+        <div className="px-5 pb-5 pt-3 space-y-4" style={{ borderTop: '1px solid var(--hs-border)' }}>
+          <div className="flex items-center justify-between">
+            <h4 className="text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--hs-text-subtle)' }}>
+              Milestones & Tasks
+            </h4>
+            {!week.is_completed && (
+              <button
+                type="button"
+                onClick={() => onCompleteWeek(week.week_number)}
+                className="text-xs font-semibold text-indigo-500 hover:underline"
+              >
+                Mark week complete
+              </button>
             )}
           </div>
-        </motion.div>
+
+          <div className="space-y-2">
+            {week.tasks.map((task) => (
+              <button
+                key={task.id}
+                type="button"
+                onClick={() => onToggleTask(task.id, task.is_completed)}
+                className="w-full flex items-center gap-3 p-3 rounded-xl text-left transition-colors"
+                style={{ backgroundColor: 'var(--hs-surface-muted)' }}
+              >
+                <CheckSquare
+                  size={16}
+                  className={task.is_completed ? 'text-indigo-500 flex-shrink-0' : 'opacity-35 flex-shrink-0'}
+                />
+                <span
+                  className={`text-xs font-medium ${task.is_completed ? 'line-through opacity-50' : ''}`}
+                  style={{ color: 'var(--hs-text)' }}
+                >
+                  {task.title}
+                </span>
+              </button>
+            ))}
+          </div>
+
+          {week.resources.length > 0 && (
+            <div className="space-y-2">
+              <h4 className="text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--hs-text-subtle)' }}>
+                Learning Resources
+              </h4>
+              <div className="grid sm:grid-cols-2 gap-2">
+                {week.resources.map((r, i) => {
+                  const safeUrl = sanitizeExternalUrl(r.url);
+                  if (!safeUrl) return null;
+                  return (
+                    <a
+                      key={i}
+                      href={safeUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex items-center gap-2.5 p-3 rounded-xl transition-colors hover:bg-indigo-500/10"
+                      style={{ border: '1px solid var(--hs-border)' }}
+                    >
+                      <BookOpen size={14} className="text-indigo-500 flex-shrink-0" />
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs font-semibold truncate" style={{ color: 'var(--hs-text)' }}>
+                          {r.title}
+                        </p>
+                        <p className="text-[11px]" style={{ color: 'var(--hs-text-subtle)' }}>
+                          {r.platform} · {r.type}
+                        </p>
+                      </div>
+                      <ExternalLink size={12} style={{ color: 'var(--hs-text-subtle)' }} />
+                    </a>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
       )}
     </motion.div>
   );
 }
 
 export function RoadmapPage() {
-  const [roadmap, setRoadmap] = useState(mockRoadmap);
+  const [roadmap, setRoadmap] = useState<Roadmap | null>(null);
+  const [targetRole, setTargetRole] = useState('Full-Stack Developer');
+  const [weakAreas, setWeakAreas] = useState('Docker, GraphQL, System Design, Testing');
+  const [generating, setGenerating] = useState(false);
+  const [loading, setLoading] = useState(true);
 
-  const handleToggleTask = (taskId: string, weekNum: number) => {
-    setRoadmap((prev) => ({
-      ...prev,
-      weeks: prev.weeks.map((week) => {
-        if (week.week_number !== weekNum) return week;
-        const updatedTasks = week.tasks.map((t) =>
-          t.id === taskId ? { ...t, is_completed: !t.is_completed } : t
-        );
-        const allDone = updatedTasks.every((t) => t.is_completed);
-        return { ...week, tasks: updatedTasks, is_completed: allDone };
-      }),
-    }));
+  useEffect(() => {
+    roadmapService
+      .getRoadmap()
+      .then((res) => {
+        const rm: Roadmap | null = res.data?.data || null;
+        setRoadmap(rm);
+        if (rm?.target_role) setTargetRole(rm.target_role);
+      })
+      .finally(() => setLoading(false));
+  }, []);
+
+  const handleToggleTask = async (taskId: string, currentCompleted: boolean) => {
+    try {
+      const res = await roadmapService.updateTask('0', taskId, !currentCompleted);
+      setRoadmap(res.data.data);
+    } catch {
+      toast.error('Could not update task.');
+    }
   };
 
-  const totalTasks = roadmap.weeks.reduce((acc, w) => acc + w.tasks.length, 0);
-  const completedTasks = roadmap.weeks.reduce((acc, w) => acc + w.tasks.filter((t) => t.is_completed).length, 0);
-  const overallPct = Math.round((completedTasks / totalTasks) * 100);
-  const completedWeeks = roadmap.weeks.filter((w) => w.is_completed).length;
+  const handleCompleteWeek = async (weekNumber: number) => {
+    try {
+      const res = await roadmapService.completeWeek(weekNumber);
+      setRoadmap(res.data.data);
+      toast.success(`Week ${weekNumber} completed!`);
+    } catch {
+      toast.error('Could not update week.');
+    }
+  };
+
+  const handleGenerate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setGenerating(true);
+    try {
+      const res = await roadmapService.generate({
+        target_role: targetRole,
+        experience_years: 1,
+        weak_areas: weakAreas
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean),
+      });
+      setRoadmap(res.data.data);
+      toast.success('Personalized 4-week roadmap generated!');
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || 'Failed to generate roadmap.');
+    } finally {
+      setGenerating(false);
+    }
+  };
+
+  if (loading) {
+    return <div className="max-w-4xl mx-auto saas-card h-64 skeleton" />;
+  }
+
+  const totalTasks = roadmap?.weeks.reduce((acc, w) => acc + w.tasks.length, 0) || 0;
+  const completedTasks = roadmap?.weeks.reduce((acc, w) => acc + w.tasks.filter((t) => t.is_completed).length, 0) || 0;
+  const overallPct = roadmap?.overall_completion ?? 0;
 
   return (
     <div className="space-y-6 max-w-4xl mx-auto">
-      <div>
-        <h2 className="text-xl font-bold text-white">Personalized Learning Roadmap</h2>
-        <p className="text-sm text-white/50 mt-1">AI-generated weekly plan tailored to your target role</p>
-      </div>
-
-      {/* Overview Card */}
-      <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}
-        className="p-6 rounded-2xl"
-        style={{ background: 'linear-gradient(135deg, rgba(99,102,241,0.15), rgba(168,85,247,0.1))', border: '1px solid rgba(99,102,241,0.25)' }}>
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <h3 className="font-bold text-white text-lg">{roadmap.title}</h3>
-            <p className="text-white/50 text-sm mt-1">Target: {roadmap.target_role}</p>
-          </div>
-          <div className="flex gap-6">
-            <div className="text-center">
-              <p className="text-2xl font-black text-white">{overallPct}%</p>
-              <p className="text-xs text-white/40">Complete</p>
-            </div>
-            <div className="text-center">
-              <p className="text-2xl font-black text-white">{completedWeeks}/{roadmap.duration_weeks}</p>
-              <p className="text-xs text-white/40">Weeks Done</p>
-            </div>
-            <div className="text-center">
-              <p className="text-2xl font-black text-white">{completedTasks}/{totalTasks}</p>
-              <p className="text-xs text-white/40">Tasks Done</p>
-            </div>
-          </div>
+      <form onSubmit={handleGenerate} className="saas-card p-5 grid sm:grid-cols-3 gap-3 items-end">
+        <div>
+          <label className="block text-xs font-semibold mb-1.5" style={{ color: 'var(--hs-text-muted)' }}>
+            Target Role
+          </label>
+          <input value={targetRole} onChange={(e) => setTargetRole(e.target.value)} className="input-field" required />
         </div>
-
-        <div className="mt-4 progress-bar h-3">
-          <motion.div
-            className="progress-fill h-full rounded-full"
-            initial={{ width: 0 }}
-            animate={{ width: `${overallPct}%` }}
-            transition={{ duration: 1.5, ease: 'easeOut' }}
-          />
+        <div>
+          <label className="block text-xs font-semibold mb-1.5" style={{ color: 'var(--hs-text-muted)' }}>
+            Focus Skills / Gaps (comma-separated)
+          </label>
+          <input value={weakAreas} onChange={(e) => setWeakAreas(e.target.value)} className="input-field" />
         </div>
-      </motion.div>
+        <button type="submit" disabled={generating} className="btn-primary flex items-center justify-center gap-2 py-2.5">
+          <Sparkles size={15} /> {generating ? 'Generating...' : 'Regenerate Roadmap'}
+        </button>
+      </form>
 
-      {/* Target Icon & Info Banner */}
-      <motion.div
-        initial={{ opacity: 0, y: 15 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.1 }}
-        className="p-4 rounded-xl flex items-center justify-between gap-4"
-        style={{ background: 'rgba(99,102,241,0.08)', border: '1px solid rgba(99,102,241,0.2)' }}
-      >
-        <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded-lg bg-indigo-500/20 flex items-center justify-center flex-shrink-0">
-            <Target size={18} className="text-indigo-400 animate-pulse" />
-          </div>
-          <div>
-            <p className="text-xs font-semibold text-white">Adaptive Learning Engine Active</p>
-            <p className="text-xs text-white/50">Tasks automatically recalibrate based on your mock interview and coding test performances.</p>
-          </div>
-        </div>
-        <span className="badge text-xs text-indigo-300 hidden sm:inline-block" style={{ background: 'rgba(99,102,241,0.15)' }}>
-          Updated 2 hours ago
-        </span>
-      </motion.div>
-
-      {/* Phases Overview Pills */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        {[
-          { phase: 'Phase 1', title: 'DSA & Algorithms', weeks: 'W1 - W2', status: 'Completed', color: '#10b981' },
-          { phase: 'Phase 2', title: 'DB & OS Concepts', weeks: 'W2 - W3', status: 'In Progress', color: '#6366f1' },
-          { phase: 'Phase 3', title: 'System Design', weeks: 'W4 - W5', status: 'Upcoming', color: '#a855f7' },
-          { phase: 'Phase 4', title: 'Cloud & AI Mocks', weeks: 'W6 - W8', status: 'Upcoming', color: '#22d3ee' }
-        ].map((p, idx) => (
-          <motion.div
-            key={p.phase}
-            initial={{ opacity: 0, scale: 0.95 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ delay: 0.15 + idx * 0.05 }}
-            className="p-3.5 rounded-xl border relative overflow-hidden"
-            style={{
-              background: 'rgba(15,15,26,0.7)',
-              borderColor: idx === 1 ? 'rgba(99,102,241,0.4)' : 'rgba(255,255,255,0.06)'
-            }}
-          >
-            <div className="flex items-center justify-between text-xs mb-1">
-              <span className="text-white/40 font-mono">{p.phase}</span>
-              <span className="font-semibold text-white/70">{p.weeks}</span>
+      {roadmap && (
+        <>
+          <div className="saas-card p-6">
+            <div className="flex flex-wrap items-center justify-between gap-4 mb-4">
+              <div>
+                <h2 className="text-lg font-bold" style={{ fontFamily: 'var(--font-display)', color: 'var(--hs-text)' }}>
+                  {roadmap.title}
+                </h2>
+                <p className="text-xs mt-0.5" style={{ color: 'var(--hs-text-muted)' }}>
+                  Target: {roadmap.target_role}
+                </p>
+              </div>
+              <div className="flex gap-6 tabular-nums">
+                <div className="text-center">
+                  <p className="text-xl font-bold" style={{ color: 'var(--hs-text)' }}>
+                    {overallPct}%
+                  </p>
+                  <p className="text-[11px]" style={{ color: 'var(--hs-text-subtle)' }}>
+                    Overall
+                  </p>
+                </div>
+                <div className="text-center">
+                  <p className="text-xl font-bold" style={{ color: 'var(--hs-text)' }}>
+                    {completedTasks}/{totalTasks}
+                  </p>
+                  <p className="text-[11px]" style={{ color: 'var(--hs-text-subtle)' }}>
+                    Tasks Done
+                  </p>
+                </div>
+              </div>
             </div>
-            <p className="text-xs font-bold text-white truncate">{p.title}</p>
-            <div className="mt-2 flex items-center justify-between">
-              <span
-                className="text-[10px] font-bold px-2 py-0.5 rounded-full"
-                style={{ background: `${p.color}20`, color: p.color }}
-              >
-                {p.status}
-              </span>
-              {idx === 1 && (
-                <span className="relative flex h-2 w-2">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-indigo-400 opacity-75"></span>
-                  <span className="relative inline-flex rounded-full h-2 w-2 bg-indigo-500"></span>
-                </span>
-              )}
+            <div className="progress-bar h-2.5">
+              <div className="progress-fill h-full" style={{ width: `${overallPct}%` }} />
             </div>
-          </motion.div>
-        ))}
-      </div>
+          </div>
 
-      {/* Weeks */}
-      <div className="space-y-4">
-        {roadmap.weeks.map((week, i) => (
-          <WeekCard key={week.week_number} week={week} index={i} onToggleTask={handleToggleTask} />
-        ))}
-      </div>
+          <div className="space-y-4">
+            {roadmap.weeks.map((week, idx) => (
+              <WeekCard
+                key={week.week_number}
+                week={week}
+                index={idx}
+                onToggleTask={handleToggleTask}
+                onCompleteWeek={handleCompleteWeek}
+              />
+            ))}
+          </div>
+        </>
+      )}
     </div>
   );
 }

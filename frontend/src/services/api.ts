@@ -3,24 +3,31 @@ import { useAuthStore } from '../stores';
 
 const api = axios.create({
   baseURL: '/api',
-  timeout: 30000,
-  headers: { 'Content-Type': 'application/json' },
+  timeout: 45000,
+  withCredentials: true,
+  headers: {
+    'X-Requested-With': 'XMLHttpRequest',
+  },
 });
 
-// Request interceptor — attach JWT
 api.interceptors.request.use((config) => {
   const token = useAuthStore.getState().accessToken;
-  if (token) config.headers.Authorization = `Bearer ${token}`;
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+  if (config.data instanceof FormData) {
+    delete config.headers['Content-Type'];
+  } else if (!config.headers['Content-Type']) {
+    config.headers['Content-Type'] = 'application/json';
+  }
   return config;
 });
 
-// Response interceptor — handle 401
 api.interceptors.response.use(
   (response) => response,
   (error) => {
     if (error.response?.status === 401) {
       useAuthStore.getState().logout();
-      window.location.href = '/login';
     }
     return Promise.reject(error);
   }
@@ -28,7 +35,6 @@ api.interceptors.response.use(
 
 export default api;
 
-// ─── Auth Service ───────────────────────────────────────────
 export const authService = {
   register: (data: { name: string; email: string; password: string }) =>
     api.post('/auth/register', data),
@@ -36,31 +42,42 @@ export const authService = {
   login: (data: { email: string; password: string }) =>
     api.post('/auth/login', data),
 
+  googleLogin: (id_token: string) =>
+    api.post('/auth/google', { id_token }),
+
+  logout: () => api.post('/auth/logout'),
+
   forgotPassword: (email: string) =>
     api.post('/auth/forgot-password', { email }),
 
-  resetPassword: (token: string, password: string) =>
-    api.post('/auth/reset-password', { token, password }),
-
-  verifyEmail: (token: string) =>
-    api.get(`/auth/verify-email/${token}`),
-
   getProfile: () => api.get('/auth/me'),
+
+  updateProfile: (data: {
+    name?: string;
+    target_role?: string;
+    experience_years?: number;
+    college?: string;
+    degree?: string;
+    bio?: string;
+  }) => api.put('/auth/profile', data),
 };
 
-// ─── Dashboard Service ───────────────────────────────────────
 export const dashboardService = {
   getStats: () => api.get('/dashboard/stats'),
   getActivities: () => api.get('/dashboard/activities'),
+  getHistory: () => api.get('/dashboard/history'),
 };
 
-// ─── Resume Service ──────────────────────────────────────────
 export const resumeService = {
-  upload: (file: File) => {
+  upload: (file: File, onUploadProgress?: (pct: number) => void) => {
     const formData = new FormData();
     formData.append('resume', file);
     return api.post('/resume/upload', formData, {
-      headers: { 'Content-Type': 'multipart/form-data' },
+      onUploadProgress: (evt) => {
+        if (onUploadProgress && evt.total) {
+          onUploadProgress(Math.round((evt.loaded / evt.total) * 100));
+        }
+      },
     });
   },
   getResumes: () => api.get('/resume'),
@@ -68,14 +85,13 @@ export const resumeService = {
   deleteResume: (id: string) => api.delete(`/resume/${id}`),
 };
 
-// ─── Job Description Service ─────────────────────────────────
 export const jdService = {
   analyze: (data: { title: string; company?: string; text: string; resume_id?: string }) =>
     api.post('/jd/analyze', data),
   getHistory: () => api.get('/jd'),
+  deleteJd: (id: string) => api.delete(`/jd/${id}`),
 };
 
-// ─── Interview Service ───────────────────────────────────────
 export const interviewService = {
   startSession: (data: {
     type: string;
@@ -86,14 +102,14 @@ export const interviewService = {
     jd_id?: string;
   }) => api.post('/interview/start', data),
 
-  submitAnswer: (interviewId: string, data: {
-    question_id: string;
-    answer_text: string;
-    time_taken_seconds: number;
-  }) => api.post(`/interview/${interviewId}/answer`, data),
-
-  getNextQuestion: (interviewId: string) =>
-    api.get(`/interview/${interviewId}/next-question`),
+  submitAnswer: (
+    interviewId: string,
+    data: {
+      question_id: string;
+      answer_text: string;
+      time_taken_seconds: number;
+    }
+  ) => api.post(`/interview/${interviewId}/answer`, data),
 
   completeInterview: (interviewId: string) =>
     api.post(`/interview/${interviewId}/complete`),
@@ -106,24 +122,19 @@ export const interviewService = {
   getInterview: (id: string) => api.get(`/interview/${id}`),
 };
 
-// ─── Coding Service ──────────────────────────────────────────
 export const codingService = {
   getProblems: (filters?: { difficulty?: string; topic?: string }) =>
     api.get('/coding/problems', { params: filters }),
 
   getProblem: (id: string) => api.get(`/coding/problems/${id}`),
 
-  submitCode: (data: {
-    problem_id: string;
-    code: string;
-    language: string;
-  }) => api.post('/coding/submit', data),
+  submitCode: (data: { problem_id: string; code: string; language: string }) =>
+    api.post('/coding/submit', data),
 
   analyzeCode: (data: { code: string; language: string; problem_id: string }) =>
     api.post('/coding/analyze', data),
 };
 
-// ─── Roadmap Service ─────────────────────────────────────────
 export const roadmapService = {
   generate: (data: { target_role: string; experience_years: number; weak_areas: string[] }) =>
     api.post('/roadmap/generate', data),
@@ -137,14 +148,12 @@ export const roadmapService = {
     api.put(`/roadmap/week/${weekNumber}/complete`),
 };
 
-// ─── Analytics Service ───────────────────────────────────────
 export const analyticsService = {
   getUserStats: () => api.get('/analytics/user'),
   getTrends: (days?: number) => api.get('/analytics/trends', { params: { days } }),
   getSkillGaps: () => api.get('/analytics/skill-gaps'),
 };
 
-// ─── Chat Service ────────────────────────────────────────────
 export const chatService = {
   sendMessage: (message: string, history: { role: string; content: string }[]) =>
     api.post('/chat/message', { message, history }),
@@ -153,18 +162,6 @@ export const chatService = {
   clearHistory: () => api.delete('/chat/history'),
 };
 
-// ─── Admin Service ───────────────────────────────────────────
-export const adminService = {
-  getUsers: (page?: number, limit?: number) =>
-    api.get('/admin/users', { params: { page, limit } }),
-  updateUserRole: (userId: string, role: string) =>
-    api.put(`/admin/users/${userId}/role`, { role }),
-  deleteUser: (userId: string) => api.delete(`/admin/users/${userId}`),
-  getStats: () => api.get('/admin/stats'),
-  getAllInterviews: () => api.get('/admin/interviews'),
-};
-
-// ─── Notification Service ────────────────────────────────────
 export const notificationService = {
   getAll: () => api.get('/notifications'),
   markRead: (id: string) => api.put(`/notifications/${id}/read`),

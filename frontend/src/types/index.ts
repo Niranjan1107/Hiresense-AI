@@ -1,7 +1,3 @@
-// ============================================================
-// HireSense AI — Shared TypeScript Types
-// ============================================================
-
 export interface User {
   id: string;
   name: string;
@@ -12,6 +8,11 @@ export interface User {
   xp?: number;
   level?: number;
   daily_streak?: number;
+  target_role?: string;
+  experience_years?: number;
+  college?: string;
+  degree?: string;
+  bio?: string;
   achievements?: string[];
   created_at: string;
 }
@@ -32,13 +33,31 @@ export interface Profile {
   completion_percentage: number;
 }
 
+export interface AtsBreakdown {
+  keyword_density: number;
+  format_structure: number;
+  impact_statements: number;
+  section_completeness: number;
+  readability: number;
+}
+
+export interface BulletRewrite {
+  original: string;
+  improved: string;
+  reason: string;
+}
+
 export interface Resume {
   id: string;
   user_id: string;
   file_url: string;
   file_name: string;
+  raw_text?: string;
+  page_count?: number;
+  word_count?: number;
   ats_score: number;
   quality_score: number;
+  ats_breakdown?: AtsBreakdown;
   parsed_skills: string[];
   parsed_experience: ExperienceItem[];
   parsed_education: EducationItem[];
@@ -46,7 +65,10 @@ export interface Resume {
   parsed_certifications: string[];
   missing_sections: string[];
   weak_bullets: string[];
+  bullet_rewrites?: BulletRewrite[];
   suggestions: ResumeSuggestion[];
+  ai_enhanced?: boolean;
+  ai_notice?: string;
   created_at: string;
 }
 
@@ -77,9 +99,28 @@ export interface ResumeSuggestion {
   example?: string;
 }
 
+export interface LearningPathItem {
+  skill: string;
+  priority: 'high' | 'medium' | 'low';
+  estimated_hours: number;
+  steps: string[];
+  resources: Resource[];
+}
+
+export interface JobCompatibilityReport {
+  skill_alignment: number;
+  keyword_coverage: number;
+  experience_fit: number;
+  role_readiness: number;
+  verdict: string;
+  summary: string;
+}
+
 export interface JobDescription {
   id: string;
   user_id: string;
+  resume_id?: string;
+  resume_name?: string;
   title: string;
   company?: string;
   raw_text: string;
@@ -90,6 +131,22 @@ export interface JobDescription {
   recommended_skills: string[];
   missing_keywords: string[];
   interview_readiness: number;
+  ats_compatibility?: JobCompatibilityReport;
+  learning_paths?: LearningPathItem[];
+  ai_enhanced?: boolean;
+  ai_notice?: string;
+  created_at: string;
+}
+
+export interface AnalysisHistoryItem {
+  id: string;
+  kind: 'resume' | 'jd';
+  title: string;
+  subtitle: string;
+  score: number;
+  secondary_score: number;
+  status: string;
+  ai_enhanced: boolean;
   created_at: string;
 }
 
@@ -103,7 +160,14 @@ export interface Interview {
   status: 'pending' | 'in_progress' | 'completed';
   total_score?: number;
   duration_minutes?: number;
-  questions_count: number;
+  questions_count?: number;
+  questions?: Array<{
+    id: string;
+    question_text: string;
+    question_type: string;
+    topic?: string;
+    order_index: number;
+  }>;
   created_at: string;
   completed_at?: string;
 }
@@ -161,7 +225,7 @@ export interface Resource {
 
 export interface SkillGap {
   id: string;
-  user_id: string;
+  user_id?: string;
   skill_name: string;
   current_level: number;
   required_level: number;
@@ -213,13 +277,15 @@ export interface DashboardStats {
   weekly_progress: number;
   completed_interviews: number;
   total_practice_hours: number;
+  resumes_count?: number;
+  jds_count?: number;
   recent_activities: Activity[];
   ai_suggestions: string[];
 }
 
 export interface Activity {
   id: string;
-  type: 'interview' | 'resume' | 'roadmap' | 'coding' | 'chat';
+  type: 'interview' | 'resume' | 'roadmap' | 'coding' | 'chat' | 'jd';
   title: string;
   description: string;
   timestamp: string;
@@ -256,7 +322,6 @@ export interface Notification {
   created_at: string;
 }
 
-// API Response types
 export interface ApiResponse<T> {
   success: boolean;
   data?: T;
@@ -264,47 +329,6 @@ export interface ApiResponse<T> {
   error?: string;
 }
 
-export interface PaginatedResponse<T> {
-  data: T[];
-  total: number;
-  page: number;
-  limit: number;
-  has_more: boolean;
-}
-
-// Auth types
-export interface LoginCredentials {
-  email: string;
-  password: string;
-}
-
-export interface RegisterData {
-  name: string;
-  email: string;
-  password: string;
-  confirm_password: string;
-}
-
-export interface AuthTokens {
-  access_token: string;
-  refresh_token: string;
-  user: User;
-}
-
-// Interview Session State
-export interface InterviewSessionState {
-  interview: Interview | null;
-  currentQuestion: InterviewQuestion | null;
-  questionIndex: number;
-  totalQuestions: number;
-  answers: InterviewAnswer[];
-  isRecording: boolean;
-  timeRemaining: number;
-  isLoading: boolean;
-  status: 'setup' | 'active' | 'reviewing' | 'completed';
-}
-
-// Company data
 export interface Company {
   id: string;
   name: string;
