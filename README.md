@@ -1,270 +1,184 @@
-# 🚀 HireSense – AI-Powered Resume & Job Matching Platform
 
-<p align="center">
-  <img src="https://img.shields.io/badge/Java-Spring%20Boot-orange?style=for-the-badge&logo=springboot">
-  <img src="https://img.shields.io/badge/React-Frontend-blue?style=for-the-badge&logo=react">
-  <img src="https://img.shields.io/badge/PostgreSQL-Database-blue?style=for-the-badge&logo=postgresql">
+# 🚀 HireSense AI – AI-Powered Resume & Job Matching Platform
 
-</p>
+HireSense AI is an AI-powered career preparation platform that helps job seekers analyze resumes, evaluate job compatibility, identify skill gaps, and improve their career readiness.
 
-<p align="center">
-A smart AI-powered platform that analyzes resumes, compares them with job descriptions, identifies missing skills, and provides personalized career recommendations.
-</p>
+## ✨ Features
 
----
+### 1. AI Resume Analysis
+- Upload PDF resumes.
+- Extract skills and candidate information.
+- Analyze resume structure and content.
+- Generate ATS-oriented improvement suggestions.
 
-# 📌 Overview
+### 2. Job Description Analyzer
+- Analyze job descriptions.
+- Compare resume skills with job requirements.
+- Identify matching and missing skills.
+- Generate estimated job compatibility scores.
 
-HireSense is an intelligent recruitment assistant designed to help job seekers improve their chances of getting hired.
+### 3. Skill Gap Analysis
+- Identify missing technical skills.
+- Recommend relevant learning paths.
+- Generate personalized career improvement roadmaps.
 
-The platform analyzes resumes and job descriptions, calculates ATS compatibility, identifies missing skills, and generates personalized recommendations to bridge the skill gap.
+### 4. AI Interview Preparation
+- Practice mock interviews.
+- Receive AI-assisted answer evaluation.
+- Identify strengths and weaknesses.
+- Get interview improvement suggestions.
 
----
+### 5. Coding Preparation
+- Review programming solutions.
+- Analyze code quality and complexity.
+- Receive AI-generated coding feedback.
 
-# 🎯 Problem Statement
+### 6. Career Dashboard
+- Track preparation progress.
+- View resume and job matching analytics.
+- Manage career development activities.
 
-Many candidates submit resumes without knowing:
+## 🛠️ Technology Stack
 
-- Whether their resume matches the job.
-- Which skills are missing.
-- Their ATS compatibility.
-- What they should learn next.
+| Component | Technologies |
+|---|---|
+| Frontend | React 19, TypeScript, Vite |
+| UI | Tailwind CSS, Framer Motion |
+| Backend | Node.js, Express.js, TypeScript |
+| AI Integration | Google Gemini API |
+| Database | PostgreSQL |
+| Authentication | Firebase integration |
+| PDF Processing | pdf-parse |
+| State Management | Zustand |
+| Charts | Recharts |
 
-This often results in rejected applications despite having strong potential.
+## 📂 Project Structure
 
----
-
-# 💡 Solution
-
-HireSense provides an AI-powered solution that:
-
-- 📄 Analyzes resumes
-- 💼 Reads job descriptions
-- 🎯 Calculates resume-job match percentage
-- 📊 Generates ATS score
-- 📚 Identifies missing skills
-- 🛣️ Suggests personalized learning roadmap
-- 💡 Provides career improvement recommendations
-
----
-
-# ✨ Features
-
-## Resume Analysis
-
-- Upload Resume (PDF)
-- Extract Candidate Skills
-- Experience Detection
-- Education Detection
-
----
-
-## Job Description Analysis
-
-- Upload Job Description
-- Extract Required Skills
-- Detect Keywords
-- Match Candidate Profile
-
----
-
-## ATS Score
-
-- Resume Compatibility
-- Keyword Matching
-- Skill Matching
-- Experience Evaluation
-
----
-
-## Skill Gap Analysis
-
-- Missing Skills Detection
-- Recommended Skills
-- Improvement Suggestions
-
----
-
-## Career Recommendation
-
-- Personalized Learning Roadmap
-- Interview Preparation Tips
-- Resume Enhancement Suggestions
-
----
-
-# 🛠 Tech Stack
-
-## Frontend
-
-- React.js
-- HTML5
-- CSS3
-- JavaScript
-
-## Backend
-
-- Java
-- Spring Boot
-- REST API
-
-## Database
-
-- PostgreSQL
-
-## Tools
-
-- Maven
-- Git
-- GitHub
-
----
-
-# 🏗 Architecture
-
-```
-               +------------------+
-               |     Frontend     |
-               |      React       |
-               +---------+--------+
-                         |
-                         |
-                REST API Calls
-                         |
-                         ▼
-              +-------------------+
-              |   Spring Boot API |
-              +-------------------+
-                         |
-       ------------------------------------
-       |                  |               |
- Resume Parser     JD Analyzer      ATS Engine
-       |                  |               |
-       ------------------------------------
-                         |
-                 Skill Gap Analyzer
-                         |
-                  Recommendation Engine
-                         |
-                    PostgreSQL Database
-```
-
----
-
-# 📂 Project Structure
-
-```
-HireSense/
-
+```text
+HireSense-AI/
 │
-
-├── frontend/
-
-│   ├── src/
-
-│   ├── components/
-
-│   ├── pages/
-
-│   └── assets/
-
-│
-
 ├── backend/
-
-│   ├── controller/
-
-│   ├── service/
-
-│   ├── repository/
-
-│   ├── model/
-
-│   └── config/
-
+│   └── src/
+│       ├── middleware/
+│       ├── routes/
+│       ├── services/
+│       └── utils/
 │
-
+├── frontend/
+│   ├── public/
+│   └── src/
+│       ├── components/
+│       ├── pages/
+│       ├── services/
+│       ├── stores/
+│       └── types/
+│
 ├── database/
-
+│   └── migrations/
 │
-
-├── screenshots/
-
-│
-
+├── .env.example
+├── package.json
+├── server.ts
+├── firestore.rules
 └── README.md
 ```
 
----
+## ⚙️ Installation and Setup
 
-# 🚀 Installation
+### Prerequisites
 
-## Clone Repository
+- Node.js
+- npm
+- Google Gemini API Key
+- PostgreSQL (for persistent database storage)
+- Firebase project configuration (for Firebase-connected features)
+
+### Step 1: Clone the Repository
 
 ```bash
-git clone https://github.com/yourusername/HireSense.git
+git clone https://github.com/Niranjan1107/HireSense-AI.git
+cd HireSense-AI
 ```
 
-## Frontend
+### Step 2: Install Dependencies
 
 ```bash
-cd frontend
 npm install
-npm start
 ```
 
-## Backend
+### Step 3: Configure Environment Variables
+
+Create a `.env` file in the project root.
+
+```env
+GEMINI_API_KEY=your_gemini_api_key
+DATABASE_URL=your_postgresql_connection_string
+PORT=3000
+```
+
+**Important:** Never upload actual API keys, passwords, or private credentials to GitHub.
+
+### Step 4: Run the Application
 
 ```bash
-cd backend
-mvn spring-boot:run
+npm run dev
 ```
 
----
+Open your browser:
 
+```text
+http://localhost:3000
+```
 
----
+### Step 5: Build the Project
 
-# 📊 Future Enhancements
+```bash
+npm run build
+```
 
-- AI Interview Assistant
-- Resume Builder
-- Cover Letter Generator
-- Company-specific Preparation
-- Voice-based Career Assistant
-- AI Chatbot
-- Multi-language Support
+### Step 6: Run Code Checks
 
----
+```bash
+npm run lint
+```
 
-# 🌟 Advantages
+## 🔗 API Health Check
 
-- Saves recruiter time
-- Improves ATS compatibility
-- Personalized recommendations
-- Better hiring decisions
-- User-friendly interface
-- Fast resume evaluation
+Check the backend status:
 
----
+```text
+http://localhost:3000/api/health
+```
 
-# 👨‍💻 Developed By
+## 🔐 Privacy and Security
+
+- Protect uploaded resume information.
+- Store private API keys in environment variables.
+- Configure Firebase security rules appropriately.
+- Validate uploaded documents.
+- Review authentication and authorization before production deployment.
+
+## 🚀 Future Enhancements
+
+- Advanced resume optimization.
+- Personalized job recommendations.
+- Multilingual career assistance.
+- Advanced interview simulations.
+- Enhanced career analytics.
+
+## ⚠️ Disclaimer
+
+HireSense AI provides AI-assisted career guidance and estimated ATS compatibility indicators. These scores are not official employer ATS scores and do not guarantee interviews or employment.
+
+## 👨‍💻 Developed By
 
 **Niranjan S**
 
-B.E Computer Science and Engineering
-
+B.E. Computer Science and Engineering  
 V.S.B Engineering College
 
-GitHub: https://github.com/Niranjan1107
-
-
----
-
-z
+GitHub: [Niranjan1107](https://github.com/Niranjan1107)
 
 ---
 
-# ⭐ Support
-
-If you like this project, don't forget to ⭐ the repository!
+⭐ If you find HireSense AI useful, consider starring the repository!
